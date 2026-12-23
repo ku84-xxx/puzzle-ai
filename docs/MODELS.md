@@ -1,0 +1,2 @@
+# Modele
+Kandydaci: DINOv2 ViT-L/14 (cechy tekstur), SuperPoint (punkty), LightGlue (dopasowanie), LoFTR (alternatywa), opcjonalnie SAM 2 (segmentacja tylko gdy OpenCV niewystarczające). Baseline OpenCV/SIFT, kolory, kontury i NumPy. OR-Tools/grafy do globalnego solvera. Nie potrzebujemy LLM w runtime. Modele nie są gotowym solverem puzzli. Dobór wersji, wag, licencji i zgodności Pascal na podstawie testów lokalnych. Wagi pobrać jednorazowo, potem ładować offline.
