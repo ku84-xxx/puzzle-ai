@@ -1,51 +1,51 @@
-# Protokół stanowiska fotograficznego i tacek ArUco (Motorola Moto G54)
+# Protokół stanowiska fotograficznego i tacek ArUco
 
-## 1. Parametry zestawu docelowego i dobór koloru tacek A3
+## 1. Zestaw docelowy i dobór koloru tacek A3
 
 - **Zestaw docelowy**: **BEKS.pl Galeria — Zdzisław Beksiński `AA84` (1984)**, `2000` elementów, orientacja pionowa `680 × 960 mm` (`68 × 96 cm`).
-- **Charakterystyka kolorymetryczna `AA84`**:
-  - Cały obraz (zarówno jasne złocisto-ochrowe tło górne i boczne o `L* ≈ 70–82`, jak i ciemne umbrowo-sepiowe cienie dolne oraz cienie anatomiczne o `L* ≈ 8–20`) mieści się w ciepłej półprzestrzeni barwnej (`b* > +12..+55` w `CIELAB`, odcień `Hue ~28°–50°`).
-  - Tło czarne powodowałoby zlewanie się ciemnych cieni dolnej części obrazu z podłożem we wcięciach, natomiast tło białe/jasnoszare zaniżałoby kontrast jasnej ochry i dawałoby odblask krawędziowy.
-- **Wymagany kolor podkładek/tacek**: **matowy ciemny błękit / matowy granat królewski (`matte deep royal / slate blue`, karton barwiony w masie, `Hue ~215°–235°`, `L* ≈ 25–35`, `b* < -25`)**.
-  - Stanowi on dokładne dopełnienie barwne na osi `b*` w `CIELAB` zarówno do jasnej złotej ochry, jak i do ciemnej umbry, gwarantując maksymalną separację konturu na wszystkich 2000 elementach bez zielonego zafarbu (*green spill*) typowego dla jasnych teł chromakey.
+- **Charakterystyka kolorów obrazu `AA84`**:
+  - Cała paleta (od jasnej złocistej ochry u góry o `L* ≈ 70–82` po ciemną umbrę i sepię u dołu oraz w cieniach postaci o `L* ≈ 8–20`) leży w ciepłym zakresie barw (`b* > +12..+55` w `CIELAB`, odcień `Hue ~28°–50°`).
+  - Czarne tło zlewałoby się z ciemnymi cieniami we wcięciach, a białe lub jasnoszare obniżałoby kontrast jasnej ochry i sprzyjało odblaskom na krawędziach.
+- **Wybrany kolor podkładek/tacek**: **matowy ciemny błękit / matowy granat królewski** (karton barwiony w masie, `Hue ~215°–235°`, `L* ≈ 25–35`, `b* < -25`).
+  - Taki odcień stanowi dokładne dopełnienie barwne na osi `b*` w `CIELAB` zarówno dla jasnej ochry, jak i dla ciemnej umbry. Zapewnia wyraźne odcięcie konturu dla wszystkich 2000 elementów i eliminuje zieloną poświatę odbitą od jaskrawych teł.
 
 ---
 
-## 2. Budowa fizycznej tacki A3 i geometria stanowiska
+## 2. Budowa tacki A3 i ustawienie stanowiska
 
 1. **Podkładki (tacki)**:
-   - Około **`40–45` sztywnych, płaskich podkładek formatu A3 (`420 × 297 mm`)** — elementy leżą na nich nieruchomo od momentu wykonania zdjęcia aż do ich pobrania na stół podczas fizycznego układania.
-   - W 4 narożnikach każdej tacki naklejone matowe znaczniki **ArUco (`DICT_4X4_250`, wymiar `25 × 25 mm`)** kodujące jednoznacznie numer i orientację tacki: `marker_id = 4 * tray_id + corner_idx` (`corner_idx ∈ {0: TL, 1: TR, 2: BR, 3: BL}`).
-   - Obok górnego znacznika umieszczony **3-polowy matowy klin szarości** (biel, 50% szarość, czerń) do automatycznej normalizacji ekspozycji i balansu bieli między pierwszą a ostatnią tacką.
-   - Wewnętrzna strefa robocza tacki: **`360 × 250 mm`** (mieści bezpiecznie `~45–50` elementów w luźnym układzie z odstępem `≥ 8–10 mm`; elementy nie mogą się stykać ani zachodzić na znaczniki ArUco). Odsunięcie od skraju kadru ogranicza kąt widzenia bocznej ścianki tektury (`paralaksa grubości ~1.8 mm`) do `θ ≤ 22°`.
+   - Około **`40–45` sztywnych, płaskich podkładek formatu A3 (`420 × 297 mm`)** — elementy nie są na nich ruszane od chwili zrobienia zdjęcia aż do momentu przeniesienia na stół podczas układania.
+   - W czterech narożnikach każdej tacki znajdują się matowe znaczniki **ArUco (`DICT_4X4_250`, rozmiar `25 × 25 mm`)**, które jednoznacznie kodują numer i orientację tacki: `marker_id = 4 * tray_id + corner_idx` (`corner_idx ∈ {0: LG, 1: PG, 2: PD, 3: LD}`).
+   - Obok górnego znacznika umieszczony jest **trójpolowy matowy klin szarości** (biel, szarość 50%, czerń) służący do wyrównania jasności i balansu bieli pomiędzy wszystkimi tackami.
+   - Wewnętrzne pole robocze tacki ma wymiar **`360 × 250 mm`** i mieści swobodnie `~45–50` elementów z odstępem co najmniej `8–10 mm`. Elementy nie mogą się stykać ani zasłaniać znaczników ArUco. Odsunięcie ich od brzegu kadru ogranicza ukośne widzenie bocznej ścianki tektury (grubość `~1.8 mm`) do kąta `θ ≤ 22°`.
 2. **Statyw i oświetlenie**:
-   - **Motorola Moto G54** zamocowana sztywno na statywie / ramieniu prostopadle nad środkiem tacki (wysokość stała ok. `45–55 cm`, tak aby cała tacka A3 z czterema markerami ArUco wypełniała ~90% kadru).
-   - Oświetlenie **dwustronne rozproszone pod kątem ~45°** z lewej i prawej strony (eliminacja ostrych cieni jednostronnych we wcięciach oraz odblasków bezpośrednich od powierzchni nadruku).
-   - Wyzwalanie migawki zdalne lub samowyzwalaczem `2 s`, aby wyeliminować drganie statywu przy dotknięciu ekranu.
+   - Aparat lub smartfon jest zamocowany sztywno na statywie albo ramieniu prostopadle nad środkiem tacki, na stałej wysokości (orientacyjnie `45–55 cm`, tak aby cała tacka A3 z czterema znacznikami wypełniała ok. 90% kadru).
+   - Oświetlenie powinno być **dwustronne i rozproszone, ustawione pod kątem ~45°** z lewej i prawej strony. Ogranicza to ostre cienie we wcięciach oraz odblaski od powierzchni nadruku.
+   - Zdjęcia warto wyzwalać zdalnie lub z samowyzwalaczem `2 s`, aby uniknąć poruszenia statywu przy dotknięciu urządzenia.
 
 ---
 
-## 3. Ustawienia aparatu Moto G54 i kalibracja wstępna (Tacka #0 i Tacki #1–#2)
+## 3. Ustawienia aparatu i kalibracja wstępna (Plansza #0 oraz Tacki #1–#2)
 
 1. **Plansza #0 (jednorazowo na początku sesji)**:
-   - Zdjęcie wydrukowanej planszy **ChArUco** na płaskiej podkładce A3 (wyznaczenie dystorsji radialnej obiektywu `K, dist_coeffs`) oraz zdjęcie **pustej matowej tacki granatowej** (*flat-field* do kompensacji winietowania obiektywu i nierównomierności lamp).
-2. **Dobór trybu zapisu na Tackach #1–#2 (`~100` elementów zestawu docelowego `AA84`)**:
-   - Przeprowadzamy krótki test porównawczy A/B bez fotografowania pozostałych ~40 tacek:
-     - **Wariant A (preferowany dla mikro-faktury malarskiej `AA84`)**: **`12.5 MP DNG RAW`** (`4096 × 3072`, stałe `ISO 100`, stały czas ekspozycji i ręczna ostrość zablokowana na płaszczyźnie tacki — np. w darmowej aplikacji offline *Open Camera* przez Camera2 API). Brak wyostrzania i odszumiania ISP zachowuje delikatną fakturę pociągnięć pędzla i płyty pilśniowej w żółto-ochrowym tle (~60% obrazu) oraz eliminuje sztuczne białe/czarne halo na krawędziach cięcia.
-     - **Wariant B**: **`50 MP JPEG`** (`8192 × 6144`, tryb *Ultra-Res* / Pro, `ISO 100`, stały balans bieli, wyłączone HDR i AI Scene Optimization).
-   - Do pełnej sesji ~40–45 tacek wybieramy wariant osiągający w M1 powtarzalność wymiaru kontrolnego elementu (środek vs narożnik tacki) **`< 0.15 mm`** oraz wyższy stosunek sygnału do szumu w paśmie szwu `0.8–1.8 mm`.
+   - Zdjęcie wydrukowanej planszy **ChArUco** na płaskiej podkładce A3 (do wyznaczenia zniekształceń obiektywu `K, dist_coeffs`) oraz zdjęcie **pustej matowej tacki granatowej** (*flat-field* do wyrównania nierównomiernego oświetlenia i winietowania).
+2. **Wybór trybu zapisu na Tackach #1–#2 (`~100` elementów zestawu docelowego `AA84`)**:
+   - Przed sfotografowaniem pozostałych ~40 tacek wykonujemy krótkie porównanie dwóch trybów zapisu:
+     - **Wariant A (preferowany dla drobnej faktury obrazu `AA84`)**: natywny format **`DNG RAW`** (stałe niskie ISO, stały czas naświetlania oraz ręcznie zablokowana ostrość na płaszczyźnie tacki). Brak automatycznego wyostrzania i odszumiania pozwala zachować subtelną fakturę pociągnięć pędzla w ochrowym tle (~60% obrazu) i usuwa sztuczne jasne obwódki na krawędziach cięcia.
+     - **Wariant B**: wysokiej jakości **`JPEG`** w pełnej rozdzielczości matrycy (niskie ISO, zablokowany balans bieli, wyłączone tryby HDR i automatycznego „ulepszania” sceny).
+   - Do całej sesji (~40–45 tacek) wybieramy ten tryb, który w etapie `M1` zapewni powtarzalność pomiaru elementu kontrolnego (środek vs narożnik tacki) poniżej **`0.15 mm`** oraz lepszą czytelność faktury w pasie `0.8–1.8 mm` od krawędzi.
 
 ---
 
-## 4. Akwizycja wzorca (pudełko BEKS.pl `AA84`)
+## 4. Zdjęcia wzorca (pudełko BEKS.pl `AA84`)
 
-1. Na froncie pudełka `BEKS.pl` nad górną krawędzią reprodukcji znajduje się **biały pas nagłówkowy `PUZZLE 2000 | BEKS.pl GALERIA` oddzielony czerwoną linią**. Moduł importu wzorca musi odciąć ten baner wraz z czerwoną linią separatora przed ekstrakcją cech brzegowych górnej krawędzi obrazu (jeśli wewnątrz pudełka znajduje się płaski arkusz/wkładka bez zagięć, może posłużyć jako dodatkowe źródło wzorca).
-2. Wykonujemy **2–3 zdjęcia frontu pudełka** przy delikatnie zmienionym kącie lamp bocznych (bez prześwietleń), co pozwala złożyć w M2 obraz referencyjny wolny od lokalnych blików lakieru.
+1. Na przodzie pudełka `BEKS.pl`, nad górną krawędzią obrazu, znajduje się **biały pas z napisem `PUZZLE 2000 | BEKS.pl GALERIA` oddzielony czerwoną linią**. Podczas importu wzorca program odcina ten pas razem z czerwoną linią, aby nie zaburzał dopasowania górnego brzegu układanki. Jeśli w pudełku jest osobna, płaska plansza wzorca bez zagięć, można użyć jej jako dodatkowego źródła odniesienia.
+2. Wykonujemy **2–3 zdjęcia frontu pudełka** przy lekko zmienionym kącie lamp bocznych, co pozwala połączyć je w etapie `M2` w obraz pozbawiony lokalnych odblasków.
 
 ---
 
-## 5. Prywatność, EXIF i prawa autorskie
+## 5. Prywatność, metadane EXIF i prawa autorskie
 
 - Reprodukcja obrazu Zdzisława Beksińskiego `AA84` (BEKS.pl / Muzeum Historyczne w Sanoku) podlega ochronie prawnoautorskiej.
-- **Wszystkie surowe zdjęcia pudełka oraz zdjęcia tacek z elementami pozostają wyłącznie lokalnie na dysku maszyny X99 w katalogu `data/` (ignorowanym przez Git).**
-- Do publicznego repozytorium **nie wolno** commitować zdjęć obrazu, wycinków nadruku ani plików z metadanymi EXIF. Publiczne raporty odbiorowe dokumentują metryki liczbowe, czasy wykonania, zanonimizowane maski geometryczne konturów i syntetyczne testy na materiałach CC0/własnych.
+- **Wszystkie surowe zdjęcia pudełka oraz tacek z elementami są przechowywane wyłącznie lokalnie na komputerze z procesorem Xeon E5 w katalogu `data/` (ignorowanym przez Git).**
+- Do publicznego repozytorium **nie wolno** dodawać zdjęć obrazu, wycinków nadruku ani plików zawierających metadane EXIF. W publicznych raportach zamieszczamy wyłącznie wyniki liczbowe, czasy obliczeń, zanonimizowane obrysy geometryczne oraz testy na własnych lub otwartych (CC0) materiałach syntetycznych.

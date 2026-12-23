@@ -1,90 +1,92 @@
 # Architektura systemu PUZZLE AI (V1.0)
 
-## 1. Przepływ end-to-end (100% offline)
+## 1. Przepływ danych (100% offline)
 
 ```text
-Moto G54 (statyw + tacki ArUco A3 + zdjęcia wzorca)
+Aparat / smartfon na statywie (tacki ArUco A3 + zdjęcia wzorca)
   │
   ▼
-[M1: Digitalizacja CPU / OpenCV]
-  ├─ Ingestion: weryfikacja SHA-256, kontrola ostrości, stripping EXIF, odczyt tray_id z 4 markerów ArUco
-  ├─ Kalibracja: korekcja dystorsji obiektywu (Plansza #0 ChArUco), homografia 15.0 px/mm, flat-field, WB CIELAB
-  ├─ Segmentacja + QC: maski elementów, detekcja błędów (stykające się, odwrócone, odpryski, duplikaty tacek)
-  └─ Geometria: kierunkowa korekta paralaksy grubości tektury (solvePnP), 4 narożniki, rozkład na 4 boki,
-                automatyczna dedukcja wymiarów siatki (W, H) i kontrola niezmiennika N_tab == N_blank
+[M1: Digitalizacja na CPU Xeon E5 / OpenCV]
+  ├─ Import: kontrola sumy SHA-256, ocena ostrości, usunięcie EXIF, odczyt numeru tacki z 4 znaczników ArUco
+  ├─ Kalibracja: korekcja zniekształceń obiektywu (Plansza #0 ChArUco), homografia 15.0 px/mm,
+  │              wyrównanie oświetlenia (flat-field) i balansu bieli w CIELAB
+  ├─ Segmentacja i kontrola jakości: wycinanie masek, wykrywanie błędów
+  │              (stykające się lub odwrócone elementy, odpryski, powtórzone tacki)
+  └─ Geometria: korekta perspektywy grubości tektury (solvePnP), wyznaczenie 4 narożników i 4 boków,
+                obliczenie wymiarów siatki (W, H) oraz sprawdzenie warunku N_tab == N_blank
   │
   ▼
-[Magazyn stanu na NVMe: SQLite (WAL) + współdzielone bufory NumPy memmap w >=64 GB RAM]
+[Trwały magazyn stanu na dysku NVMe: SQLite (WAL) + współdzielone bufory NumPy memmap (>=64 GB RAM)]
   │
   ▼
-[M2: Cechy i Dopasowanie — 2 niezależne pule workerów GPU: cuda:0 oraz cuda:1]
-  ├─ Strumień wzorca: fuzja ujęć pudełka (eliminacja odblasków), odcięcie białego paska nagłówkowego pudełka,
-  │                   kotwice ALIKED/DISK + LightGlue (opcjonalnie LoFTR), rejestracja RANSAC siatka<->wzorzec,
-  │                   mapa wiarygodności wzorca ref_reliability(r, c) oraz gęste cechy DINOv2 ViT-L/14 (FP16)
-  └─ Strumień krawędzi (3-stopniowa kaskada dla ~15.3 mln par skierowanych TAB x BLANK):
-       1. Filtr topologiczno-metryczny (ciągłość brzegów FLAT, długość cięciwy, pozycja i szerokość szyjki)
-       2. Dopasowanie kształtu sub-pikselowego SVD/ICP (z karą za kolizję masek i korekcją kerf ~0.2 mm)
-          + kontynuacja gradientu barwy i mikro-faktury malarskiej przez szew (MGC w CIELAB: pasma 1.8 -> 0.8 mm)
-       3. Reranking GPU na obu kartach P100 + kalibracja wzajemna (Mutual Softmax / Second-Best Ratio / Best-Buddy)
+[M2: Ekstrakcja cech i dopasowanie — dwa niezależne procesy GPU: cuda:0 oraz cuda:1]
+  ├─ Tor wzorca: połączenie kilku zdjęć pudełka (usuwanie odblasków), odcięcie białego nagłówka pudełka,
+  │              punkty kotwiczące ALIKED/DISK + LightGlue (opcjonalnie LoFTR), dopasowanie RANSAC
+  │              między siatką a wzorcem, mapa wiarygodności ref_reliability(r, c) i cechy DINOv2 (FP16)
+  └─ Tor krawędzi (trójstopniowa kaskada dla ~15.3 mln par TAB × BLANK):
+       1. Wstępny filtr geometryczny (ciągłość prostych brzegów FLAT, długość boku, położenie szyjki)
+       2. Dopasowanie kształtu subpikselowego SVD/ICP (z karą za nachodzenie masek i korektą szczeliny cięcia ~0.2 mm)
+          + ciągłość gradientu koloru i faktury przez szew (MGC w CIELAB: pasma 1.8 -> 0.8 mm)
+       3. Ponowna ocena na obu kartach P100 + normalizacja wzajemna (Mutual Softmax / Best-Buddy)
   │
   ▼
-[M3: Autonomiczny Solver Hybrydowy — wielowątkowe CPU + OR-Tools CP-SAT]
-  ├─ M3.1: Dokładne zamknięcie Ramki (~176 el.: 4 ścieżki o zadanej liczbie kroków między 4 narożnikami)
-  ├─ M3.2: Siew pewnych kotwic (centrum obrazu) i wzrost wysp z twardym warunkiem domykania pętli 2x2
-  ├─ M3.3: Globalne przypisanie rzadkie bez kolizji (OR-Tools CP-SAT + Large Neighborhood Search w oknach 12x12,
-  │        ze zmiennymi slack u[r,c] chroniącymi przed załamaniem solvera przy 1 brakującym/odrzucanym elemencie)
-  ├─ M3.4: Ciągła relaksacja geometryczna SE(2) rzeczywistych masek w milimetrach (audyt kolizji i szczelin)
-  └─ M3.5: Pętla autokorekty (odmrażanie okien 3x3 wokół anomalii, poszerzone TOP-K z M2), detekcja stagnacji,
-           deterministyczne checkpointy i podział na klasy pewności (VERIFIED_HIGH / PLAUSIBLE_MEDIUM / UNCERTAIN)
+[M3: Autonomiczny solver — wielowątkowy Xeon E5 + OR-Tools CP-SAT]
+  ├─ M3.1: Zamknięcie ramki (~176 elementów: 4 łańcuchy o znanej liczbie kroków między narożnikami)
+  ├─ M3.2: Osadzenie pewnych kotwic (centrum obrazu) i rozbudowa wysp z kontrolą pętli 2×2
+  ├─ M3.3: Globalne przypisanie bez kolizji (OR-Tools CP-SAT + lokalne przeszukiwanie LNS w oknach 12×12,
+  │        ze zmienną zapasową u[r,c] chroniącą przed zatrzymaniem przy brakującym elemencie)
+  ├─ M3.4: Ciągła korekta położenia SE(2) rzeczywistych masek w milimetrach (wykrywanie kolizji i szczelin)
+  └─ M3.5: Autokorekta (odblokowanie okien 3×3 wokół anomalii i poszerzone TOP-K z M2), wykrywanie stagnacji,
+           zapis punktów kontrolnych oraz podział na klasy pewności (VERIFIED_HIGH / PLAUSIBLE_MEDIUM / UNCERTAIN)
   │
   ▼
-[M4: Lokalna Aplikacja Użytkowa Offline — FastAPI + lokalne zasoby HTML5/Canvas/SVG]
-  ├─ Mapa W x H z podglądem elementu na zdjęciu konkretnej tacki #k i instrukcją obrotu (0°/90°/180°/270°)
-  ├─ Dwa tryby fizycznego układania z ~40-45 tacek: Tryb Fali (Frontier) oraz Tryb Po Tacce (Tray Sweep)
-  ├─ Sprzężenie zwrotne operatora (Potwierdź / Odrzuć parę -> lokalne przeliczenie LNS w kilka sekund)
-  └─ Eksport offline PNG / SVG / PDF + monitoring live CPU / RAM / 2x Tesla P100 i bezpieczne wznowienie
+[M4: Lokalna aplikacja WWW offline — FastAPI + HTML5/Canvas/SVG]
+  ├─ Interaktywna mapa W × H z podglądem elementu na zdjęciu konkretnej tacki #k i wskazaniem obrotu (0°/90°/180°/270°)
+  ├─ Dwa tryby fizycznego układania z ~40–45 tacek: Tryb Fali (Frontier) oraz Tryb Po tacce (Tray Sweep)
+  ├─ Poprawki operatora (Potwierdź / Odrzuć parę -> szybkie lokalne przeliczenie LNS)
+  └─ Eksport offline PNG / SVG / PDF, podgląd obciążenia CPU / RAM / 2× Tesla P100 i wznawianie pracy
 ```
 
 ---
 
-## 2. Niezmienniki geometryczne siatki (brak sztywnego zakładania wymiarów)
+## 2. Niezmienniki geometryczne siatki (bez zgadywania wymiarów z góry)
 
-System **nie zakłada z góry** wymiarów siatki `(W, H)`. Dla klasycznego wykrojnika 4-bocznego (`ribbon/grid cut`) po sklasyfikowaniu wszystkich elementów (`N_total`) i ich `4 * N_total` boków (`FLAT`, `TAB`, `BLANK`) moduł `src/geometry` rozwiązuje układ równań diofantycznych:
+System **nie zakłada z góry** liczby wierszy i kolumn `(W, H)`. Po wykryciu wszystkich elementów (`N_total`) oraz sklasyfikowaniu ich `4 * N_total` boków (`FLAT`, `TAB`, `BLANK`) moduł `src/geometry` rozwiązuje układ równań:
 
 - `W * H = N_total`
-- `N_corners = 4` (elementy z 2 sąsiednimi bokami `FLAT`)
-- `N_borders = 2 * (W + H) - 8` (elementy z dokładnie 1 bokiem `FLAT`)
+- `N_corners = 4` (elementy z dwoma sąsiednimi prostymi bokami `FLAT`)
+- `N_borders = 2 * (W + H) - 8` (elementy z dokładnie jednym bokiem `FLAT`)
 - `N_flat_edges = 2 * (W + H)`
-- **Globalne prawo zachowania szwów wewnętrznych**: `N_tab == N_blank == 2 * W * H - W - H`
+- **Bilans wewnętrznych szwów**: `N_tab == N_blank == 2 * W * H - W - H`
 
-Dla zestawu docelowego **BEKS.pl `AA84` (2000 el., format pionowy `680 × 960 mm`)** hipotezą roboczą (weryfikowaną pomiarowo w M1) jest siatka `W = 40` kolumn × `H = 50` wierszy (`176` elementów obwodu: `4` narożniki + `172` brzegi; `3910` szwów wewnętrznych = `3910` `TAB` + `3910` `BLANK`; bazowy wymiar komórki ok. `17.0 × 19.2 mm`). Asymetria boków komórki (`~13%`) stanowi dodatkowy filtr redukujący niejednoznaczność obrotu z 4 orientacji do 2 (`{0°, 180°}` vs `{90°, 270°}`).
+Dla docelowego zestawu **BEKS.pl `AA84` (2000 elementów, format pionowy `680 × 960 mm`)** hipotezą roboczą (którą zweryfikuje pomiar w etapie `M1`) jest siatka `W = 40` kolumn na `H = 50` wierszy (`176` elementów obwodu: `4` narożniki + `172` brzegi; `3910` szwów wewnętrznych, czyli `3910` wypustek `TAB` i `3910` wcięć `BLANK`; przybliżony wymiar komórki to `17.0 × 19.2 mm`). Różnica długości boków (`~13%`) stanowi dodatkowy filtr, który od razu zawęża możliwy obrót elementu z czterech orientacji do dwóch (`{0°, 180°}` albo `{90°, 270°}`).
 
-Dodatkowo projekt uwzględnia zjawisko przemysłowego **powtórzenia/obrotu matrycy wykrojnika o `180°`** (częste w zestawach 2000 el. wycinanych dwukrotnie matrycą 1000 el.): solver nigdy nie opiera przypisania wyłącznie na kształcie pojedynczego elementu bez weryfikacji ciągłości gradientu barwy/faktury przez szew oraz domknięcia pętli `2×2`.
-
----
-
-## 3. Specyfika obrazu docelowego (`AA84`) w architekturze dopasowania
-
-Zestaw docelowy łączy dwie skrajnie różne domeny wizualne:
-1. **Centrum obrazu (~40% powierzchni — splecione postacie)**: wysoka gęstość detali anatomicznych i krawędzi światłocienia — główne źródło silnych kotwic punktowych (`ALIKED`/`DISK` + `LightGlue`) do rejestracji siatki względem wzorca.
-2. **Tło i obwód (~60% powierzchni, w tym ~95% elementów ramki)**: monochromatyczna paleta złocistej ochry, ugru i ciemnej umbry bez ostrych krawędzi obiektów. W tej strefie system automatycznie obniża wagę surowej lokalizacji z pudełka (`ref_reliability`), opierając rozstrzygnięcia na:
-   - sub-pikselowej geometrii konturów w przestrzeni `15.0 px/mm` (z korekcją paralaksy grubości tektury `1.5–2.2 mm`),
-   - ciągłości niskoczęstotliwościowego gradientu winiety malarskiej i mikro-faktury pociągnięć pędzla/płyty pilśniowej wzdłuż szwu (`Mahalanobis Gradient Compatibility` w `CIELAB`),
-   - globalnej spójności pętli `2×2` oraz braku kolizji masek w ciągłej relaksacji `SE(2)`.
+Dodatkowo architektura uwzględnia częste w zestawach 2000-elementowych **powtórzenie lub obrót matrycy wykrojnika o `180°`** (np. dwukrotne użycie wykrojnika 1000-elementowego). Z tego powodu solver nigdy nie opiera dopasowania na samym kształcie pojedynczego elementu — zawsze łączy go z ciągłością koloru i faktury przez szew oraz z domknięciem lokalnych pętli `2×2`.
 
 ---
 
-## 4. Model danych SQLite (tryb WAL) i bufory `memmap`
+## 3. Specyfika obrazu docelowego (`AA84`)
 
-Stan każdego projektu jest w pełni trwały i wznawialny z dysku NVMe:
-- **`projects`**: `project_id`, wyznaczone `(grid_w, grid_h)`, `(cell_w_mm, cell_h_mm)`, grubość tektury, status etapu, ścieżki konfiguracji i checkpointu.
-- **`trays`**: `tray_id` (odczytany bezpośrednio z kodów ArUco), ścieżka lokalna, `sha256`, macierz homografii `3×3`, poza kamery `(rvec, tvec)` z `solvePnP`, miara ostrości, status QC.
-- **`reference_images`**: ujęcia wzorca, maska odcięcia nagłówka pudełka/odblasków, wyestymowana transformacja `siatka <-> wzorzec` oraz mapa `ref_reliability`.
-- **`pieces`**: `piece_id`, `tray_id`, współrzędne na tacce `(x_mm, y_mm)`, kąt bazowy, pole `mm²`, klasa (`CORNER`, `BORDER`, `INTERIOR`), ścieżka maski PNG, indeks w pliku `embeddings.memmap`.
-- **`piece_edges`**: `edge_id`, `piece_id`, indeks boku `0..3`, klasa (`FLAT`, `TAB`, `BLANK`, `AMBIGUOUS`), prawdopodobieństwa klas, długość cięciwy, parametry szyjki, indeks profilu konturu i barwy w `edges.memmap`.
-- **`edge_candidates`** oraz **`ref_candidates`**: przefiltrowany graf rzadki `TOP-K` kandydatów krawędziowych (`shape_cost`, `color_mgc_cost`, `neural_cost`, `calibrated_prob`, `rank`) oraz kandydatów pozycji na wzorcu.
-- **`solver_runs`** oraz **`placements`**: historia uruchomień, parametry wag, przypisania `(row_idx, col_idx, piece_id, discrete_rot)`, ciągła poza `(pose_x_mm, pose_y_mm, pose_theta_rad)`, `confidence`, klasa pewności (`VERIFIED_HIGH`, `PLAUSIBLE_MEDIUM`, `UNCERTAIN_ALTERNATIVES`) oraz lista `TOP-3` alternatyw dla pól niepewnych.
-- **`human_constraints`**: potwierdzone lub odrzucone fizycznie przez operatora pary i pozycje z interfejsu M4 (traktowane jako twarde więzy w kolejnych przebiegach LNS).
+Obraz docelowy składa się z dwóch wyraźnie odmiennych obszarów:
+1. **Centrum (~40% powierzchni — splecione postacie)**: dużo wyraźnych detali anatomicznych i silnych kontrastów światłocienia. To główny obszar, z którego algorytmy punktowe (`ALIKED`/`DISK` + `LightGlue`) pozyskują pewne kotwice do wyrównania siatki względem wzorca.
+2. **Tło i obwód (~60% powierzchni, w tym ~95% elementów ramki)**: niemal jednolita paleta złocistej ochry, ugru i ciemnej umbry bez ostrych konturów. W tym rejonie system automatycznie obniża wagę ogólnego podobieństwa do pudełka (`ref_reliability`), opierając decyzje na:
+   - dokładnej geometrii konturów w skali `15.0 px/mm` (z korektą widocznej ścianki bocznej tektury o grubości `1.5–2.2 mm`),
+   - ciągłości delikatnego gradientu tonalnego i mikrofaktury pędzla wzdłuż szwu (`Mahalanobis Gradient Compatibility` w `CIELAB`),
+   - spójności pętli `2×2` oraz braku nachodzenia masek w ciągłym modelu `SE(2)`.
+
+---
+
+## 4. Model danych SQLite (tryb WAL) i pliki `memmap`
+
+Cały stan projektu jest zapisywany na bieżąco na dysku NVMe i pozwala na bezpieczne wznowienie po przerwaniu:
+- **`projects`**: `project_id`, wyznaczone `(grid_w, grid_h)`, `(cell_w_mm, cell_h_mm)`, grubość tektury, aktualny etap, konfiguracja i ostatni punkt kontrolny.
+- **`trays`**: numer tacki `tray_id` (odczytany ze znaczników ArUco), lokalna ścieżka do zdjęcia, `sha256`, macierz homografii `3×3`, położenie kamery `(rvec, tvec)` z `solvePnP`, miara ostrości i wynik kontroli jakości.
+- **`reference_images`**: zdjęcia wzorca, maska odcięcia nagłówka pudełka i odblasków, wyznaczone przekształcenie `siatka <-> wzorzec` oraz mapa wiarygodności `ref_reliability`.
+- **`pieces`**: `piece_id`, `tray_id`, współrzędne na tacce `(x_mm, y_mm)`, kąt bazowy, pole w `mm²`, klasa (`CORNER`, `BORDER`, `INTERIOR`), ścieżka maski PNG oraz indeks w pliku `embeddings.memmap`.
+- **`piece_edges`**: `edge_id`, `piece_id`, numer boku `0..3`, typ (`FLAT`, `TAB`, `BLANK`, `AMBIGUOUS`), prawdopodobieństwa klas, długość cięciwy, parametry szyjki oraz indeks profilu konturu i koloru w `edges.memmap`.
+- **`edge_candidates`** i **`ref_candidates`**: rzadki graf `TOP-K` najlepszych dopasowań krawędzi (`shape_cost`, `color_mgc_cost`, `neural_cost`, `calibrated_prob`, `rank`) oraz kandydatów położenia na wzorcu.
+- **`solver_runs`** i **`placements`**: historia uruchomień solvera, wagi, przypisania `(row_idx, col_idx, piece_id, discrete_rot)`, ciągła pozycja `(pose_x_mm, pose_y_mm, pose_theta_rad)`, wartość `confidence`, klasa pewności (`VERIFIED_HIGH`, `PLAUSIBLE_MEDIUM`, `UNCERTAIN_ALTERNATIVES`) oraz lista `TOP-3` alternatyw dla niepewnych pól.
+- **`human_constraints`**: pary i pozycje potwierdzone lub odrzucone fizycznie przez operatora w aplikacji M4 (traktowane jako twarde ograniczenia w kolejnych przebiegach LNS).
 
 ---
 
@@ -97,26 +99,26 @@ puzzle-ai/
 ├── README.md
 ├── pyproject.toml                 # Przypięte zależności zgodne z Pascal SM 6.0 (PyTorch <= 2.7.1)
 ├── config/
-│   ├── default.yaml               # Domyślne parametry geometryczne, progi QC, ArUco i wagi solvera
-│   └── hardware_x99.example.yaml  # Szablon konfiguracji workerów CPU i cuda:0 / cuda:1
-├── docs/                          # Dokumentacja projektowa, protokoły, decyzje i odbiory
+│   ├── default.yaml               # Domyślne parametry geometryczne, progi jakości, ArUco i wagi solvera
+│   └── hardware_xeon_e5.example.yaml  # Szablon konfiguracji procesów CPU oraz cuda:0 / cuda:1
+├── docs/                          # Dokumentacja techniczna, protokoły, decyzje i odbiory
 ├── scripts/
-│   ├── preflight_x99_sm60.py      # Read-only audyt środowiska X99 + 2x Tesla P100 (SM 6.0)
-│   ├── generate_aruco_trays.py    # Generator kart A3 z markerami ArUco oraz planszy ChArUco #0
-│   └── download_models_once.py    # Jednorazowe pobranie wag Apache-2.0 z weryfikacją SHA-256
+│   ├── preflight_xeon_e5_sm60.py  # Test odczytowy środowiska Xeon E5 + 2× Tesla P100 (SM 6.0)
+│   ├── generate_aruco_trays.py    # Generator kart A3 ze znacznikami ArUco oraz planszy ChArUco #0
+│   └── download_models_once.py    # Jednorazowe pobranie wag Apache-2.0 z kontrolą SHA-256
 ├── src/
-│   ├── core/                      # Konfiguracja, SQLite WAL, orchestrator kolejki, checkpointy
-│   ├── ingestion/                 # Import DNG/JPEG, SHA-256, stripping EXIF, detekcja ArUco, ostrość
-│   ├── segmentation/              # Kalibracja ChArUco/flat-field, rektyfikacja 15 px/mm, maski, QC
-│   ├── geometry/                  # Korekta paralaksy tektury, 4 narożniki, 4 boki, niezmienniki siatki
-│   ├── vision/                    # Worker pool GPU0/GPU1, fuzja wzorca, DINOv2, ALIKED/DISK+LightGlue, LoFTR
-│   ├── matching/                  # Rejestracja wzorzec-siatka, 3-stopniowa kaskada krawędzi, MGC, Best-Buddy
-│   ├── solver/                    # Solver ramki, wzrost wysp 2x2, OR-Tools CP-SAT + LNS, relaksacja SE(2)
-│   └── web/                       # FastAPI + lokalny frontend offline (zero CDN), eksport PNG/SVG/PDF
+│   ├── core/                      # Konfiguracja, SQLite WAL, kolejka zadań, punkty kontrolne
+│   ├── ingestion/                 # Import DNG/JPEG, SHA-256, usuwanie EXIF, odczyt ArUco, ostrość
+│   ├── segmentation/              # Kalibracja ChArUco/flat-field, rektyfikacja 15 px/mm, maski, kontrola jakości
+│   ├── geometry/                  # Korekta grubości tektury, 4 narożniki, 4 boki, bilans siatki
+│   ├── vision/                    # Procesy GPU0/GPU1, łączenie wzorca, DINOv2, ALIKED/DISK+LightGlue, LoFTR
+│   ├── matching/                  # Dopasowanie siatki do wzorca, kaskada krawędzi, MGC, Best-Buddy
+│   ├── solver/                    # Ramka, wyspy 2×2, OR-Tools CP-SAT + LNS, korekta SE(2)
+│   └── web/                       # FastAPI + lokalny interfejs WWW offline (bez CDN), eksport PNG/SVG/PDF
 └── tests/
-    ├── synthetic_twin/            # Generator Synthetic Cut-Twin z obrazu wzorca i profili wykrojnika
-    ├── unit/                      # Testy jednostkowe geometrii, niezmienników, kosztów i checkpointów
+    ├── synthetic_twin/            # Generator syntetycznych puzzli z obrazu wzorca i zmierzonych profili
+    ├── unit/                      # Testy jednostkowe geometrii, bilansu, kosztów i zapisu stanu
     └── integration/               # Testy integracyjne offline
 ```
 
-Katalogi robocze `data/`, `models/`, `checkpoints/`, `outputs/`, bazy `*.sqlite*` oraz pliki `config/local*` pozostają wyłącznie lokalnie na maszynie X99 (zgodnie z `.gitignore`). Brak jakichkolwiek połączeń sieciowych i zewnętrznych zasobów CDN w runtime.
+Katalogi robocze `data/`, `models/`, `checkpoints/`, `outputs/`, bazy `*.sqlite*` oraz pliki `config/local*` pozostają wyłącznie lokalnie na komputerze z procesorem **Xeon E5** (wykluczone w `.gitignore`). Podczas pracy system nie nawiązuje żadnych połączeń z internetem ani nie pobiera zewnętrznych zasobów z sieci.
