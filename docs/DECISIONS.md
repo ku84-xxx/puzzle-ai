@@ -1,0 +1,2 @@
+# Ustalenia
+Publiczne repo i finalny projekt do udostępnienia; bez sekretów. Cała analiza lokalna, zero kosztów API w runtime. Cztery sekwencyjne etapy. ChatGPT High/Extra High był propozycją narzędzia programistycznego, nie silnika wykonawczego. Python/FastAPI/SQLite i modele CV są propozycją techniczną do weryfikacji. Ryzyka: jednolite tekstury, jakość wzorca, geometria, złożoność globalnego przypisania, Pascal. Szacunek 11–30 dni był orientacyjny, nie zobowiązaniem. Licencja kodu i materiałów do ustalenia przed dystrybucją.
