@@ -1,0 +1,3 @@
+# Zdjęcia
+G54: oryginalna jakość, tryb 50 MP jeśli dostępny i daje lepszy detal. Jednolite matowe kontrastowe tło, prostopadle z góry, stała wysokość, równomierne światło, bez cieni, elementy obrazem do góry, nie stykają się. Zachować identyfikowalność partii i fizycznych elementów; nie mieszać partii po zdjęciu. Wzorzec pudełka 1–2 zdjęcia, możliwie bez refleksów i z pełnym obrazem. Zalecana skala/znacznik kalibracyjny.
+Pilot: wzorzec + 2 zdjęcia po 50 elementów. Docelowo około 40 zdjęć po 50 (alternatywnie 20×100 lub 80×25 zależnie od jakości). Nie fotografować całego zestawu przed odbiorem pilota. Dane prywatne lokalnie; publikować wyłącznie materiały z prawami i bez EXIF.
